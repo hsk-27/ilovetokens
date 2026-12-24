@@ -90,6 +90,8 @@ router.post('/:id/toggle-step', async (req, res, next) => {
 
     const disabledTechniques = new Set<string>();
     for (const s of existing.steps) {
+      const meta = s.metadata as { rolledBack?: boolean } | null;
+      if (s.id !== parsed.stepId && meta?.rolledBack) continue;
       const nextApplied = s.id === parsed.stepId ? parsed.applied : s.applied;
       if (!nextApplied) {
         disabledTechniques.add(s.technique);

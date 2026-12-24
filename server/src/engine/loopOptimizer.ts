@@ -71,6 +71,16 @@ export interface LoopOptimizationOutput {
   loopHistory: LoopIteration[];
 }
 
+export const TECHNIQUE_LABELS: Record<string, string> = {
+  trie_filler_removal: 'Trie Filler Phrase Removal',
+  code_compression: 'Code-Aware Compression',
+  few_shot_pruning: 'Few-Shot Example Pruning',
+  textrank_pruning: 'TextRank Sentence Pruning',
+  whitespace_folding: 'Whitespace & Structure Folding',
+  sentence_override: 'Manual Graph Overrides',
+  gemini_distillation: 'Gemini Distillation',
+};
+
 /**
  * Bounded Plan → Act → Observe → Reflect optimization loop.
  * Evaluates retention after each step and automatically rolls back harmful transforms.
@@ -78,7 +88,7 @@ export interface LoopOptimizationOutput {
 export function runBoundedLoopOptimizer(
   originalPrompt: string,
   options: OptimizationOptions,
-  manualOverrides: Record<string, OverrideAction>,
+  _manualOverrides: Record<string, OverrideAction>,
   disabledTechniques: Set<string>,
 ): LoopOptimizationOutput {
   const originalTokens = estimateTokens(originalPrompt).count;
@@ -166,7 +176,9 @@ export function runBoundedLoopOptimizer(
       planReason: 'Uses PageRank centrality to prune low-importance non-critical sentences.',
       enabled: options.enableTextRankPruning && !disabledTechniques.has('textrank_pruning'),
       execute: (text) => {
-        const graph = buildSentenceGraph(text, manualOverrides, options.aggressiveness);
+        // Run TextRank on the current intermediate text without original-index overrides;
+        // explicit manual overrides are enforced cleanly against originalGraph in pipeline.ts.
+        const graph = buildSentenceGraph(text, {}, options.aggressiveness);
         const res = applyTextRankPruning(text, graph, true);
         return {
           text: res.text,
@@ -194,7 +206,7 @@ export function runBoundedLoopOptimizer(
       planReason: 'Folds repeated blank lines, trailing spaces, and extra prose spacing outside code fences.',
       enabled: options.enableWhitespaceFolding && !disabledTechniques.has('whitespace_folding'),
       execute: (text) => {
-        const res = applyWhitespaceFoldResultSafe(text);
+        const res = applyWhitespaceFolding(text);
         return {
           text: res.text,
           description: `Folded ${res.removedBytes} redundant whitespace character(s) outside code blocks.`,
@@ -366,8 +378,4 @@ export function runBoundedLoopOptimizer(
     steps,
     loopHistory,
   };
-}
-
-function applyWhitespaceFoldResultSafe(text: string): WhitespaceFoldResult {
-  return applyWhitespaceFolding(text);
 }

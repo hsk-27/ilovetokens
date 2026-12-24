@@ -106,11 +106,15 @@ function classifyRole(text: string, isCodeBlock: boolean): SentenceRole {
   if (/^(?:example\s*\d*|input:|output:|user:|assistant:|q:|a:)|<example/i.test(text)) {
     return 'example';
   }
+  const hasTaskVerb =
+    /\b(you are|act as|task:|goal:|objective:|analyze|summarize|generate|write|extract|review|classify|translate|compare|build|create|list|explain|return|provide|output|check|verify|include|exclude|keep|use|identify|find|audit|inspect|format|rank|score|convert|parse)\b/i.test(
+      text,
+    );
   if (
     /^(?:thank you|thanks in advance|i hope you|i would really appreciate|feel free to|as you may already know|needless to say|just to be clear|with that being said)/i.test(
       text,
     ) ||
-    text.length < 40 && /\b(please|kindly|thanks|thank you|hope|great)\b/i.test(text)
+    (!hasTaskVerb && text.length < 40 && /\b(please|kindly|thanks|thank you|hope|great)\b/i.test(text))
   ) {
     return 'filler';
   }

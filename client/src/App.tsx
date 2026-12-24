@@ -106,7 +106,11 @@ export default function App() {
         options: customOptions,
         manualOverrides: customOverrides,
       });
-      setResult(res.result);
+      const mergedSteps =
+        res.persistedSteps && res.persistedSteps.length > 0
+          ? res.persistedSteps
+          : res.result.steps;
+      setResult({ ...res.result, steps: mergedSteps });
       setActiveRunId(res.runId);
       setRefreshKey((k) => k + 1);
       if (res.dbWarning) {
@@ -177,7 +181,13 @@ export default function App() {
       setBusy(true);
       try {
         const res = await api.toggleRunStep(activeRunId, stepId, nextApplied);
-        setResult(res.result);
+        const persistedSteps = res.run.steps ?? res.result.steps;
+        setResult({ ...res.result, steps: persistedSteps });
+        setDisabledTechniques(
+          persistedSteps
+            .filter((s) => !s.applied && !s.metadata?.rolledBack)
+            .map((s) => s.technique),
+        );
         setRefreshKey((k) => k + 1);
         setNotice({
           kind: 'info',
@@ -203,30 +213,12 @@ export default function App() {
 
   const handleGeminiDistill = async () => {
     if (!prompt.trim()) return;
-    setBusy(true);
-    setNotice(null);
-    try {
-      const targetText = result?.optimizedPrompt || prompt;
-      const distill = await api.distill({
-        prompt: targetText,
-        modelId: options.modelId,
-        preserveCodeBlocks: true,
-        maxReductionPct: options.targetReductionPct,
-      });
-      if (!distill.used) {
-        setNotice({ kind: 'info', text: distill.note ?? distill.rationale });
-        return;
-      }
-      // Run optimize with useGeminiDistill flag so trace/metrics stay coherent
-      await runOptimize(prompt, { ...options, useGeminiDistill: true }, manualOverrides, true);
-    } catch (err) {
-      setNotice({
-        kind: 'warn',
-        text: err instanceof Error ? err.message : 'Gemini distillation failed',
-      });
-    } finally {
-      setBusy(false);
-    }
+    await runOptimize(
+      prompt,
+      { ...options, useGeminiDistill: true },
+      manualOverrides,
+      Boolean(health?.gemini.configured),
+    );
   };
 
   const handleConfirmTokens = async () => {
@@ -243,6 +235,16 @@ export default function App() {
           : 'estimated';
       const saved = Math.max(0, orig.count - opt.count);
       const redPct = orig.count > 0 ? Math.round((saved / orig.count) * 1000) / 10 : 0;
+      const model = models.find((m) => m.id === options.modelId);
+      const rate = model?.inputPerMillionUsd ?? result.metrics.inputRatePerMillionUsd;
+      const baseLat = model?.baseLatencyMs ?? 320;
+      const msPer1k = model?.msPerThousandInputTokens ?? 38;
+      const originalCostUsd = (orig.count / 1_000_000) * rate;
+      const optimizedCostUsd = (opt.count / 1_000_000) * rate;
+      const savedCostUsd = Math.max(0, originalCostUsd - optimizedCostUsd);
+      const estOrigLat = baseLat + (orig.count / 1000) * msPer1k;
+      const estOptLat = baseLat + (opt.count / 1000) * msPer1k;
+
       setResult({
         ...result,
         originalTokenInfo: orig,
@@ -250,6 +252,18 @@ export default function App() {
         tokenSource: source,
         tokensSaved: saved,
         reductionPct: redPct,
+        metrics: {
+          ...result.metrics,
+          originalCostUsd,
+          optimizedCostUsd,
+          savedCostUsd,
+          costPer10kCallsOriginalUsd: originalCostUsd * 10_000,
+          costPer10kCallsOptimizedUsd: optimizedCostUsd * 10_000,
+          costPer10kCallsSavedUsd: savedCostUsd * 10_000,
+          estimatedOriginalLatencyMs: Math.round(estOrigLat * 10) / 10,
+          estimatedOptimizedLatencyMs: Math.round(estOptLat * 10) / 10,
+          estimatedLatencySavedMs: Math.round(Math.max(0, estOrigLat - estOptLat) * 10) / 10,
+        },
       });
       setNotice({
         kind: source === 'provider_confirmed' ? 'success' : 'info',
@@ -294,7 +308,11 @@ export default function App() {
     setActiveSavedPromptId(run.savedPromptId);
     setOptions({ ...DEFAULT_OPTIONS, ...(run.options ?? {}) });
     setManualOverrides(run.manualOverrides ?? {});
-    setDisabledTechniques([]);
+    setDisabledTechniques(
+      run.steps
+        .filter((s) => !s.applied && !s.metadata?.rolledBack)
+        .map((s) => s.technique),
+    );
     setResult({
       originalPrompt: run.originalPrompt,
       optimizedPrompt: run.optimizedPrompt,

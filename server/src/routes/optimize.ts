@@ -8,42 +8,9 @@ import {
 } from '../schemas.js';
 import { runOptimizationPipeline } from '../engine/pipeline.js';
 import { countTokensSmart, distillPromptWithGemini, getGeminiStatus } from '../engine/geminiDistiller.js';
-import type { OptimizationResult, Prisma } from '../types_prisma.js';
+import type { Prisma } from '@prisma/client';
 
 const router = Router();
-
-function serializeRunResponse(run: {
-  id: string;
-  savedPromptId: string | null;
-  title: string;
-  mode: string;
-  modelId: string;
-  originalPrompt: string;
-  optimizedPrompt: string;
-  originalTokens: number;
-  optimizedTokens: number;
-  tokensSaved: number;
-  reductionPct: number;
-  tokenSource: string;
-  estimatedOriginalCost: number;
-  estimatedNewCost: number;
-  estimatedCostSaved: number;
-  estimatedLatencyMs: number;
-  latencySavedMs: number;
-  optimizationTimeMs: number;
-  retentionScore: number;
-  retentionStatus: string;
-  options: unknown;
-  manualOverrides: unknown;
-  sentenceGraph: unknown;
-  retentionReport: unknown;
-  loopHistory: unknown;
-  createdAt: Date;
-  updatedAt: Date;
-  steps?: unknown[];
-}) {
-  return run;
-}
 
 router.post('/optimize', async (req, res, next) => {
   try {
@@ -181,6 +148,4 @@ router.post('/tokens/count', async (req, res, next) => {
   }
 });
 
-export type { OptimizationResult };
-export { serializeRunResponse };
 export default router;

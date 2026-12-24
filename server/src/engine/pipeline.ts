@@ -7,7 +7,7 @@ import type {
 } from '../types.js';
 import { estimateTokens } from './tokenizer.js';
 import { computeCostAndLatency } from './pricing.js';
-import { runBoundedLoopOptimizer } from './loopOptimizer.js';
+import { runBoundedLoopOptimizer, TECHNIQUE_LABELS } from './loopOptimizer.js';
 import { buildSentenceGraph, applyTextRankPruning } from './textRank.js';
 import { evaluateSemanticRetention } from './semanticRetention.js';
 import { countTokensSmart, distillPromptWithGemini } from './geminiDistiller.js';
@@ -29,6 +29,13 @@ export const DEFAULT_OPTIONS: OptimizationOptions = {
   fewShotSimilarityThreshold: 0.45,
   modelId: 'gemini-2.5-flash',
 };
+
+function matchesNodeText(haystackLower: string, nodeText: string): boolean {
+  const words = (nodeText.toLowerCase().match(/[a-z0-9_]{3,}/g) ?? []).slice(0, 8);
+  if (words.length === 0) return haystackLower.includes(nodeText.toLowerCase().trim());
+  const matched = words.filter((w) => haystackLower.includes(w)).length;
+  return matched / words.length >= 0.45;
+}
 
 export interface PipelineInput {
   prompt: string;
@@ -60,22 +67,12 @@ export async function runOptimizationPipeline(input: PipelineInput): Promise<Opt
     const beforeOverride = optimizedPrompt;
     const tokensBefore = estimateTokens(beforeOverride).count;
 
-    // Start from original sentences filtered by manual overrides (keeps pinned sentences guaranteed!)
-    const overriddenTextParts: string[] = [];
     const removedTexts: string[] = [];
     const keptTexts: string[] = [];
 
     for (const node of originalGraph.nodes) {
-      if (node.override === 'remove') {
-        removedTexts.push(node.text);
-        continue;
-      }
-      if (node.override === 'keep') {
-        keptTexts.push(node.text);
-      }
-      if (node.included) {
-        overriddenTextParts.push(node.text);
-      }
+      if (node.override === 'remove') removedTexts.push(node.text);
+      if (node.override === 'keep') keptTexts.push(node.text);
     }
 
     // Re-run only non-pruning passes on the overridden selection so user pins/removals stay exact
@@ -90,9 +87,10 @@ export async function runOptimizationPipeline(input: PipelineInput): Promise<Opt
       );
       optimizedPrompt = lightOut.optimizedPrompt;
     } else if (hasExplicitKeeps) {
-      // Ensure every pinned sentence is present in optimizedPrompt
+      // Ensure every pinned sentence is present in optimizedPrompt using word-overlap matching
+      const optLower = optimizedPrompt.toLowerCase();
       const missingPinned = originalGraph.nodes.filter(
-        (n) => n.override === 'keep' && !optimizedPrompt.toLowerCase().includes(n.text.toLowerCase().slice(0, 28)),
+        (n) => n.override === 'keep' && !matchesNodeText(optLower, n.text),
       );
       if (missingPinned.length > 0) {
         optimizedPrompt = [optimizedPrompt, ...missingPinned.map((n) => n.text)].join('\n');
@@ -185,16 +183,34 @@ export async function runOptimizationPipeline(input: PipelineInput): Promise<Opt
     }
   }
 
+  // Preserve user-disabled techniques visibly in the trace so they can be re-applied cleanly
+  for (const disabledKey of disabledSet) {
+    if (steps.some((s) => s.technique === disabledKey)) continue;
+    const label = TECHNIQUE_LABELS[disabledKey] ?? disabledKey;
+    steps.push({
+      orderIndex: steps.length,
+      phase: 'direct',
+      technique: disabledKey as TraceStep['technique'],
+      label: `${label} (Reversed)`,
+      description: 'Manually reversed by user — click Re-apply to enable again.',
+      applied: false,
+      reversible: true,
+      tokensBefore: 0,
+      tokensAfter: 0,
+      tokensDelta: 0,
+      beforeText: '',
+      afterText: '',
+      diffHighlights: [],
+      metadata: { disabledByUser: true },
+    });
+  }
+
   // Re-evaluate final inclusion status for graph visualization based on final optimizedPrompt
   const finalLower = optimizedPrompt.toLowerCase();
   const syncedNodes = originalGraph.nodes.map((node) => {
     if (node.override === 'remove') return { ...node, included: false };
     if (node.override === 'keep') return { ...node, included: true };
-    // Check approximate presence using meaningful snippet words
-    const words = (node.text.toLowerCase().match(/[a-z0-9_]{3,}/g) ?? []).slice(0, 6);
-    if (words.length === 0) return { ...node, included: true };
-    const matched = words.filter((w) => finalLower.includes(w)).length;
-    return { ...node, included: matched / words.length >= 0.4 };
+    return { ...node, included: matchesNodeText(finalLower, node.text) };
   });
 
   // Token counting (estimated by default; provider-confirmed ONLY when Gemini API confirms both)

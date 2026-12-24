@@ -237,7 +237,7 @@ export function applyTrieFillerRemoval(
     return line
       .replace(/[ \t]{2,}/g, ' ')
       .replace(/\s+([,.;:!?])/g, '$1')
-      .replace(/^[,;]\s*/, '')
+      .replace(/^[,;.!?]\s*/, '')
       .trimEnd();
   });
 
