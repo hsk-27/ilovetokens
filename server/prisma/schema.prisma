@@ -1,0 +1,81 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model SavedPrompt {
+  id          String            @id @default(cuid())
+  title       String
+  description String            @default("")
+  category    String            @default("general")
+  content     String
+  tags        String[]          @default([])
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+  runs        OptimizationRun[]
+
+  @@index([updatedAt])
+  @@index([category])
+}
+
+model OptimizationRun {
+  id                    String               @id @default(cuid())
+  savedPromptId         String?
+  savedPrompt           SavedPrompt?         @relation(fields: [savedPromptId], references: [id], onDelete: SetNull)
+  title                 String
+  mode                  String               @default("deterministic")
+  modelId               String               @default("gemini-2.5-flash")
+  originalPrompt        String
+  optimizedPrompt       String
+  originalTokens        Int
+  optimizedTokens       Int
+  tokensSaved           Int
+  reductionPct          Float
+  tokenSource           String               @default("estimated")
+  estimatedOriginalCost Float
+  estimatedNewCost      Float
+  estimatedCostSaved    Float
+  estimatedLatencyMs    Float
+  latencySavedMs        Float
+  optimizationTimeMs    Float
+  retentionScore        Float
+  retentionStatus       String               @default("pass")
+  options               Json
+  manualOverrides       Json                 @default("{}")
+  sentenceGraph         Json
+  retentionReport       Json
+  loopHistory           Json
+  createdAt             DateTime             @default(now())
+  updatedAt             DateTime             @updatedAt
+  steps                 OptimizationStep[]
+
+  @@index([createdAt])
+  @@index([savedPromptId])
+}
+
+model OptimizationStep {
+  id              String          @id @default(cuid())
+  runId           String
+  run             OptimizationRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  orderIndex      Int
+  phase           String
+  technique       String
+  label           String
+  description     String
+  applied         Boolean         @default(true)
+  reversible      Boolean         @default(true)
+  tokensBefore    Int
+  tokensAfter     Int
+  tokensDelta     Int
+  beforeText      String
+  afterText       String
+  diffHighlights  Json            @default("[]")
+  metadata        Json            @default("{}")
+  createdAt       DateTime        @default(now())
+
+  @@index([runId, orderIndex])
+}
