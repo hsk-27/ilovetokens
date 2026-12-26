@@ -1,43 +1,42 @@
-# Contributing to ILoveTokens
+# Contributing
 
-Thanks for contributing to **ILoveTokens**!
+Contributions to **ILoveTokens** are welcome.
 
 ## Development Setup
 
 1. Fork and clone the repository.
-2. Copy `.env.example` to `.env` (a `GEMINI_API_KEY` is optional; deterministic optimization runs without it).
-3. Start PostgreSQL (via `docker compose up -d postgres` or a local instance matching `DATABASE_URL`).
-4. Install dependencies and prepare the database:
+2. Copy `.env.example` to `.env` and `server/.env` (Prisma CLI reads `server/.env` for local commands):
+   ```bash
+   cp .env.example .env
+   cp .env.example server/.env
+   ```
+3. Start PostgreSQL (`docker compose up -d postgres` or a local instance matching `DATABASE_URL`).
+4. Install dependencies, initialize the schema, and optionally seed sample records:
+   ```bash
+   npm --prefix server install
+   npm --prefix client install
+   npm run db:generate
+   npm run db:push
+   npm run db:seed
+   ```
+5. Start backend and frontend dev servers:
+   ```bash
+   npm run dev:server
+   npm run dev:client
+   ```
 
-```bash
-npm --prefix server install
-npm --prefix client install
-npm run db:generate
-npm run db:push
-npm run db:seed
-```
+## Standards
 
-5. Run the backend and frontend in separate terminals:
-
-```bash
-npm run dev:server
-npm run dev:client
-```
-
-## Before Opening a Pull Request
-
-- Keep all optimization algorithms in TypeScript inside `server/src/engine/`.
-- Ensure deterministic optimization continues to work without a `GEMINI_API_KEY`.
-- Keep estimated token counts clearly distinguished from provider-confirmed counts.
-- Verify both builds pass cleanly:
-
-```bash
-npm run build
-```
-
+- Keep all optimization algorithms in TypeScript under `server/src/engine/`.
+- Preserve full deterministic functionality without requiring `GEMINI_API_KEY`.
+- Maintain strict separation between `estimated` and `provider_confirmed` token counts.
+- Verify both TypeScript builds pass before opening a pull request:
+  ```bash
+  npm run build
+  ```
 - Never commit `.env` files, API keys, or local database dumps.
 
-## Pull Request Style
+## Pull Requests
 
-- Use focused, readable commits with descriptive messages.
-- Briefly summarize what changed and how you verified it in the PR description.
+- Keep commits focused and scoped to a single change.
+- Describe the behavioral change and verification performed in the pull request body.
