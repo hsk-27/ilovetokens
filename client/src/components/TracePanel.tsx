@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ChevronDown, ChevronRight, GitCommit, RefreshCw, RotateCcw, Undo2 } from 'lucide-react';
 import type { LoopIteration, TraceStep } from '../types';
+import { StatusPill } from './ui';
 
 interface TracePanelProps {
   steps: TraceStep[];
@@ -22,20 +23,34 @@ export function TracePanel({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="inline-flex rounded-lg bg-slate-100 p-1">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div
+          role="tablist"
+          aria-label="Trace view"
+          className="inline-flex rounded-lg border border-line bg-surface-subtle p-0.5"
+        >
           <button
+            type="button"
+            role="tab"
+            aria-selected={subTab === 'trace'}
             onClick={() => setSubTab('trace')}
-            className={`rounded-md px-3 py-1 text-xs font-semibold transition ${
-              subTab === 'trace' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+            className={`min-h-[34px] rounded-md px-3 py-1 text-xs font-semibold transition-colors ${
+              subTab === 'trace'
+                ? 'bg-surface text-ink shadow-xs'
+                : 'text-ink-secondary hover:text-ink'
             }`}
           >
             Transformation Trace ({steps.length})
           </button>
           <button
+            type="button"
+            role="tab"
+            aria-selected={subTab === 'loop'}
             onClick={() => setSubTab('loop')}
-            className={`rounded-md px-3 py-1 text-xs font-semibold transition ${
-              subTab === 'loop' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+            className={`min-h-[34px] rounded-md px-3 py-1 text-xs font-semibold transition-colors ${
+              subTab === 'loop'
+                ? 'bg-surface text-ink shadow-xs'
+                : 'text-ink-secondary hover:text-ink'
             }`}
           >
             Plan → Act → Observe → Reflect ({loopHistory.length})
@@ -43,17 +58,17 @@ export function TracePanel({
         </div>
 
         {disabledTechniques.length > 0 && (
-          <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-medium text-amber-800">
-            <Undo2 className="h-3 w-3" />
+          <StatusPill tone="warn">
+            <Undo2 aria-hidden="true" className="h-3 w-3" />
             {disabledTechniques.length} step(s) reversed
-          </span>
+          </StatusPill>
         )}
       </div>
 
       {subTab === 'trace' ? (
         <div className="space-y-2.5">
           {steps.length === 0 ? (
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-6 text-center text-xs text-slate-500">
+            <div className="rounded-lg border border-line bg-surface-subtle p-6 text-center text-xs text-ink-muted">
               No transformations were applied for this prompt.
             </div>
           ) : (
@@ -61,52 +76,61 @@ export function TracePanel({
               const isOpen = expanded === idx;
               const isDisabled = disabledTechniques.includes(step.technique);
               const isRolledBack = Boolean(step.metadata?.rolledBack);
+              const detailId = `trace-step-detail-${idx}`;
+
               return (
                 <div
                   key={`${step.technique}-${idx}`}
-                  className={`overflow-hidden rounded-xl border transition ${
+                  className={`overflow-hidden rounded-lg border transition-colors ${
                     isRolledBack
-                      ? 'border-amber-200 bg-amber-50/40'
+                      ? 'border-warn-line bg-warn-soft/50'
                       : step.applied && !isDisabled
-                        ? 'border-slate-200 bg-white'
-                        : 'border-slate-200 bg-slate-50 opacity-75'
+                        ? 'border-line bg-surface'
+                        : 'border-line bg-surface-subtle'
                   }`}
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
                     <button
+                      type="button"
+                      aria-expanded={isOpen}
+                      aria-controls={detailId}
                       onClick={() => setExpanded(isOpen ? null : idx)}
-                      className="flex flex-1 items-center gap-2.5 text-left"
+                      className="flex min-w-0 flex-1 items-center gap-3 text-left"
                     >
                       {isOpen ? (
-                        <ChevronDown className="h-4 w-4 text-slate-400" />
+                        <ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 text-ink-muted" />
                       ) : (
-                        <ChevronRight className="h-4 w-4 text-slate-400" />
+                        <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-ink-muted" />
                       )}
-                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-slate-900 font-mono text-[11px] font-bold text-white">
+                      <span
+                        className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md border font-mono text-[11px] font-bold tabular-nums ${
+                          step.applied && !isDisabled
+                            ? 'border-accent-line bg-accent-soft text-accent'
+                            : 'border-line bg-surface-muted text-ink-secondary'
+                        }`}
+                      >
                         {idx + 1}
                       </span>
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-sm font-semibold text-slate-900">{step.label}</span>
-                          <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-medium text-slate-600 uppercase">
+                      <span className="min-w-0">
+                        <span className="flex flex-wrap items-center gap-2">
+                          <span className="text-[13px] font-semibold text-ink">{step.label}</span>
+                          <span className="rounded border border-line bg-surface-muted px-1.5 py-0.5 font-mono text-[10px] font-medium text-ink-secondary uppercase">
                             {step.phase}
                           </span>
-                          {isRolledBack && (
-                            <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
-                              Auto rolled back
-                            </span>
-                          )}
-                        </div>
-                        <div className="truncate text-xs text-slate-500">{step.description}</div>
-                      </div>
+                          {isRolledBack && <StatusPill tone="warn">Auto rolled back</StatusPill>}
+                        </span>
+                        <span className="mt-0.5 block truncate text-xs text-ink-secondary">
+                          {step.description}
+                        </span>
+                      </span>
                     </button>
 
                     <div className="flex items-center gap-2.5">
                       <span
-                        className={`rounded-md px-2 py-0.5 font-mono text-xs font-bold ${
+                        className={`rounded-md border px-2 py-0.5 font-mono text-xs font-semibold tabular-nums ${
                           step.tokensDelta > 0
-                            ? 'bg-emerald-50 text-emerald-700'
-                            : 'bg-slate-100 text-slate-600'
+                            ? 'border-accent-line bg-accent-soft text-accent'
+                            : 'border-line bg-surface-muted text-ink-secondary'
                         }`}
                       >
                         {step.tokensDelta > 0 ? `-${step.tokensDelta}` : step.tokensDelta} tok
@@ -114,11 +138,12 @@ export function TracePanel({
 
                       {step.reversible && !isRolledBack && step.technique !== 'sentence_override' && (
                         <button
+                          type="button"
                           disabled={busy}
                           onClick={() => onToggleTechnique(step.technique, step.id, !step.applied)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                          className="inline-flex min-h-[34px] items-center gap-1.5 rounded-md border border-line bg-surface px-2.5 py-1 text-xs font-semibold text-ink-secondary transition-colors hover:border-line-strong hover:text-ink disabled:opacity-50"
                         >
-                          <RotateCcw className="h-3 w-3" />
+                          <RotateCcw aria-hidden="true" className="h-3 w-3" />
                           {step.applied && !isDisabled ? 'Reverse' : 'Re-apply'}
                         </button>
                       )}
@@ -126,44 +151,56 @@ export function TracePanel({
                   </div>
 
                   {isOpen && (
-                    <div className="space-y-3 border-t border-slate-100 bg-slate-50/70 p-4">
-                      <div className="flex flex-wrap gap-3 text-[11px] text-slate-600">
+                    <div
+                      id={detailId}
+                      className="space-y-3 border-t border-line bg-surface-subtle p-4"
+                    >
+                      <div className="flex flex-wrap gap-4 text-xs text-ink-secondary tabular-nums">
                         <span>
-                          Tokens: <strong className="font-mono">{step.tokensBefore}</strong> →{' '}
-                          <strong className="font-mono">{step.tokensAfter}</strong>
+                          Tokens:{' '}
+                          <strong className="font-mono text-ink">{step.tokensBefore}</strong> →{' '}
+                          <strong className="font-mono text-ink">{step.tokensAfter}</strong>
                         </span>
                         {typeof step.metadata?.retentionScore === 'number' && (
                           <span>
                             Retention after step:{' '}
-                            <strong className="font-mono">{step.metadata.retentionScore}/100</strong>
+                            <strong className="font-mono text-ink">
+                              {step.metadata.retentionScore}/100
+                            </strong>
                           </span>
                         )}
                       </div>
 
-                      {step.diffHighlights.length > 0 && (
+                      {step.diffHighlights.length > 0 ? (
                         <div className="space-y-1.5">
-                          <div className="text-[11px] font-semibold text-slate-600">
+                          <div className="text-[11px] font-semibold text-ink-secondary">
                             Changes ({step.diffHighlights.length})
                           </div>
-                          <div className="max-h-48 space-y-1 overflow-auto pr-1">
+                          <div className="max-h-52 space-y-1.5 overflow-auto pr-1">
                             {step.diffHighlights.slice(0, 30).map((h, hi) => (
                               <div
                                 key={hi}
-                                className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-mono text-[11px]"
+                                className="flex flex-wrap items-center gap-2 rounded-md border border-line bg-surface px-2.5 py-1.5 font-mono text-[11.5px]"
                               >
-                                <span className="rounded bg-rose-50 px-1.5 py-0.5 text-rose-700 line-through">
+                                <del className="rounded-xs bg-danger-soft px-1.5 py-0.5 text-danger line-through">
                                   {h.original}
+                                </del>
+                                <span aria-hidden="true" className="text-ink-muted">
+                                  →
                                 </span>
-                                <span className="text-slate-400">→</span>
-                                <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-emerald-700">
+                                <ins className="rounded-xs bg-accent-soft px-1.5 py-0.5 text-accent no-underline">
                                   {h.replacement || '(removed)'}
-                                </span>
-                                <span className="ml-auto font-sans text-[10px] text-slate-400">
+                                </ins>
+                                <span className="ml-auto font-sans text-[11px] text-ink-muted">
                                   {h.reason}
                                 </span>
                               </div>
                             ))}
                           </div>
+                        </div>
+                      ) : (
+                        <div className="text-xs text-ink-muted">
+                          No individual span diff recorded for this step.
                         </div>
                       )}
                     </div>
@@ -176,74 +213,77 @@ export function TracePanel({
       ) : (
         <div className="space-y-3">
           {loopHistory.length === 0 ? (
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-6 text-center text-xs text-slate-500">
+            <div className="rounded-lg border border-line bg-surface-subtle p-6 text-center text-xs text-ink-muted">
               No loop iterations recorded yet.
             </div>
           ) : (
             loopHistory.map((it) => (
-              <div
-                key={it.iteration}
-                className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs"
-              >
-                <div className="mb-3 flex items-center justify-between">
+              <div key={it.iteration} className="overflow-hidden rounded-lg border border-line bg-surface">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-surface-subtle px-4 py-2.5">
                   <div className="flex items-center gap-2">
-                    <RefreshCw className="h-4 w-4 text-indigo-500" />
-                    <span className="text-sm font-bold text-slate-900">
-                      Iteration {it.iteration}
-                    </span>
-                    <span className="text-xs text-slate-500">· {it.plan.candidate}</span>
+                    <RefreshCw aria-hidden="true" className="h-3.5 w-3.5 text-ai" />
+                    <span className="text-xs font-bold text-ink">Iteration {it.iteration}</span>
+                    <span className="text-xs text-ink-secondary">· {it.plan.candidate}</span>
                   </div>
-                  <span
-                    className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                  <StatusPill
+                    tone={
                       it.reflect.decision === 'commit'
-                        ? 'bg-emerald-50 text-emerald-700'
+                        ? 'success'
                         : it.reflect.decision === 'rollback'
-                          ? 'bg-amber-50 text-amber-800'
-                          : 'bg-slate-100 text-slate-700'
-                    }`}
+                          ? 'warn'
+                          : 'neutral'
+                    }
                   >
-                    {it.reflect.decision}
-                  </span>
+                    {it.reflect.decision.toUpperCase()}
+                  </StatusPill>
                 </div>
 
-                <div className="grid gap-2.5 md:grid-cols-4">
-                  <div className="rounded-lg bg-slate-50 p-2.5">
-                    <div className="text-[10px] font-bold tracking-wide text-slate-400 uppercase">
+                <div className="grid grid-cols-1 divide-y divide-line md:grid-cols-4 md:divide-x md:divide-y-0">
+                  <div className="p-3.5">
+                    <div className="text-[11px] font-semibold tracking-[0.03em] text-ink-muted uppercase">
                       1. Plan
                     </div>
-                    <div className="mt-1 text-xs text-slate-700">{it.plan.reason}</div>
-                    <div className="mt-1 font-mono text-[10px] text-slate-500">
+                    <p className="mt-1 text-xs leading-relaxed text-ink-secondary">
+                      {it.plan.reason}
+                    </p>
+                    <div className="mt-1.5 font-mono text-[11px] text-ink-muted tabular-nums">
                       {it.plan.currentTokens} → target ≤ {it.plan.targetTokens}
                     </div>
                   </div>
 
-                  <div className="rounded-lg bg-indigo-50/50 p-2.5">
-                    <div className="text-[10px] font-bold tracking-wide text-indigo-500 uppercase">
+                  <div className="p-3.5">
+                    <div className="text-[11px] font-semibold tracking-[0.03em] text-ai uppercase">
                       2. Act
                     </div>
-                    <div className="mt-1 text-xs text-slate-700">{it.act.summary}</div>
-                    <div className="mt-1 font-mono text-[10px] text-indigo-700">
+                    <p className="mt-1 text-xs leading-relaxed text-ink-secondary">
+                      {it.act.summary}
+                    </p>
+                    <div className="mt-1.5 font-mono text-[11px] font-medium text-ink tabular-nums">
                       {it.act.tokensBefore} → {it.act.tokensAfter} tok
                     </div>
                   </div>
 
-                  <div className="rounded-lg bg-cyan-50/50 p-2.5">
-                    <div className="text-[10px] font-bold tracking-wide text-cyan-600 uppercase">
+                  <div className="p-3.5">
+                    <div className="text-[11px] font-semibold tracking-[0.03em] text-ink-muted uppercase">
                       3. Observe
                     </div>
-                    <div className="mt-1 font-mono text-xs font-semibold text-slate-800">
+                    <div className="mt-1 font-mono text-xs font-semibold text-ink tabular-nums">
                       Δ {it.observe.tokensDelta} tok ({it.observe.reductionPct}% total)
                     </div>
-                    <div className="mt-1 text-[10px] text-slate-600">
-                      Retention: <strong>{it.observe.retentionScore}/100</strong> ({it.observe.retentionStatus})
+                    <div className="mt-1 text-xs text-ink-secondary tabular-nums">
+                      Retention: <strong className="text-ink">{it.observe.retentionScore}/100</strong>{' '}
+                      ({it.observe.retentionStatus})
                     </div>
                   </div>
 
-                  <div className="rounded-lg bg-emerald-50/50 p-2.5">
-                    <div className="flex items-center gap-1 text-[10px] font-bold tracking-wide text-emerald-700 uppercase">
-                      <GitCommit className="h-3 w-3" /> 4. Reflect
+                  <div className="p-3.5">
+                    <div className="flex items-center gap-1 text-[11px] font-semibold tracking-[0.03em] text-accent uppercase">
+                      <GitCommit aria-hidden="true" className="h-3.5 w-3.5" />
+                      4. Reflect
                     </div>
-                    <div className="mt-1 text-xs text-slate-700">{it.reflect.reason}</div>
+                    <p className="mt-1 text-xs leading-relaxed text-ink-secondary">
+                      {it.reflect.reason}
+                    </p>
                   </div>
                 </div>
               </div>

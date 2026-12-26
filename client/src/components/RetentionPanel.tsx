@@ -1,12 +1,13 @@
 import { AlertTriangle, CheckCircle2, ShieldAlert, ShieldCheck } from 'lucide-react';
 import type { RetentionReport } from '../types';
+import { StatusPill } from './ui';
 
 const SUBSCORE_LABELS: Array<{
   key: keyof RetentionReport['subscores'];
   label: string;
   totalKey?: keyof RetentionReport['totals'];
 }> = [
-  { key: 'constraints', label: 'Constraints (MUST/NEVER)', totalKey: 'constraints' },
+  { key: 'constraints', label: 'Constraints (MUST / NEVER)', totalKey: 'constraints' },
   { key: 'numbers', label: 'Numbers & Thresholds', totalKey: 'numbers' },
   { key: 'formats', label: 'Output Formats & Keys', totalKey: 'formats' },
   { key: 'codeIdentifiers', label: 'Code Identifiers', totalKey: 'codeIdentifiers' },
@@ -15,55 +16,73 @@ const SUBSCORE_LABELS: Array<{
 ];
 
 export function RetentionPanel({ retention }: { retention: RetentionReport }) {
+  const tone =
+    retention.status === 'pass' ? 'success' : retention.status === 'warning' ? 'warn' : 'danger';
+
   return (
     <div className="space-y-4">
       <div
-        className={`flex flex-wrap items-start justify-between gap-3 rounded-xl border p-4 ${
-          retention.status === 'pass'
-            ? 'border-emerald-200 bg-emerald-50/70'
-            : retention.status === 'warning'
-              ? 'border-amber-200 bg-amber-50/70'
-              : 'border-rose-200 bg-rose-50/70'
+        className={`flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4 ${
+          tone === 'success'
+            ? 'border-accent-line bg-accent-soft'
+            : tone === 'warn'
+              ? 'border-warn-line bg-warn-soft'
+              : 'border-danger-line bg-danger-soft'
         }`}
       >
         <div className="flex items-start gap-3">
           {retention.status === 'pass' ? (
-            <ShieldCheck className="mt-0.5 h-5 w-5 text-emerald-600" />
+            <ShieldCheck aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-accent" />
           ) : (
             <ShieldAlert
-              className={`mt-0.5 h-5 w-5 ${retention.status === 'warning' ? 'text-amber-600' : 'text-rose-600'}`}
+              aria-hidden="true"
+              className={`mt-0.5 h-5 w-5 shrink-0 ${tone === 'warn' ? 'text-warn' : 'text-danger'}`}
             />
           )}
           <div>
-            <div className="text-sm font-semibold text-slate-900">
-              Semantic Retention Score: {retention.score}/100
+            <div className="text-sm font-semibold text-ink tabular-nums">
+              Semantic Retention Score: {retention.score} / 100
             </div>
-            <p className="mt-0.5 text-xs text-slate-700">{retention.summary}</p>
+            <p className="mt-0.5 text-xs text-ink-secondary">{retention.summary}</p>
           </div>
         </div>
+        <StatusPill tone={tone}>{retention.status.toUpperCase()}</StatusPill>
       </div>
 
-      {/* Category subscores */}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      {/* Hairline-divided category scorecard */}
+      <div className="grid grid-cols-1 divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface sm:grid-cols-2 lg:grid-cols-3">
         {SUBSCORE_LABELS.map((item) => {
           const score = retention.subscores[item.key];
           const totals = item.totalKey ? retention.totals[item.totalKey] : null;
           const barColor =
-            score >= 90 ? 'bg-emerald-500' : score >= 70 ? 'bg-amber-500' : 'bg-rose-500';
+            score >= 90 ? 'bg-accent' : score >= 70 ? 'bg-warn' : 'bg-danger';
           return (
-            <div key={item.key} className="rounded-xl border border-slate-200 bg-white p-3.5">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-medium text-slate-700">{item.label}</span>
-                <span className="font-mono font-bold text-slate-900">{score}%</span>
+            <div
+              key={item.key}
+              className="border-line p-4 sm:odd:border-r lg:border-r lg:nth-[3n]:border-r-0"
+            >
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <span className="font-semibold text-ink">{item.label}</span>
+                <span className="font-mono font-bold text-ink tabular-nums">{score}%</span>
               </div>
-              <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
-                <div className={`h-full rounded-full ${barColor}`} style={{ width: `${score}%` }} />
+              <div
+                role="meter"
+                aria-label={`${item.label} retention`}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={score}
+                className="mt-2.5 h-2 w-full overflow-hidden rounded-sm bg-surface-muted"
+              >
+                <div
+                  className={`h-full transition-[width] duration-300 ${barColor}`}
+                  style={{ width: `${score}%` }}
+                />
               </div>
-              <div className="mt-1.5 text-[11px] text-slate-500">
+              <div className="mt-1.5 text-[11px] text-ink-muted tabular-nums">
                 {totals
                   ? totals.original === 0
-                    ? 'None detected in original'
-                    : `${totals.kept} / ${totals.original} preserved`
+                    ? 'None detected in original prompt'
+                    : `${totals.kept} of ${totals.original} preserved`
                   : 'Meaningful content words retained'}
               </div>
             </div>
@@ -73,12 +92,15 @@ export function RetentionPanel({ retention }: { retention: RetentionReport }) {
 
       {/* Warnings */}
       {retention.warnings.length > 0 && (
-        <div className="space-y-1.5 rounded-xl border border-amber-200 bg-amber-50 p-3.5">
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-800">
-            <AlertTriangle className="h-4 w-4" />
+        <div
+          role="alert"
+          className="space-y-1.5 rounded-lg border border-warn-line bg-warn-soft p-3.5"
+        >
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-warn">
+            <AlertTriangle aria-hidden="true" className="h-4 w-4" />
             Changed-meaning warnings
           </div>
-          <ul className="list-disc space-y-1 pl-5 text-xs text-amber-900">
+          <ul className="list-disc space-y-1 pl-5 text-xs text-ink">
             {retention.warnings.map((w, idx) => (
               <li key={idx}>{w}</li>
             ))}
@@ -89,37 +111,34 @@ export function RetentionPanel({ retention }: { retention: RetentionReport }) {
       {/* Missing items */}
       {retention.missingItems.length > 0 ? (
         <div className="space-y-2">
-          <div className="text-xs font-semibold text-slate-600">
+          <div className="text-xs font-semibold text-ink-secondary">
             Flagged / Missing Elements ({retention.missingItems.length})
           </div>
-          <div className="max-h-60 space-y-2 overflow-auto pr-1">
+          <div className="max-h-60 divide-y divide-line overflow-auto rounded-lg border border-line bg-surface">
             {retention.missingItems.map((m, idx) => (
-              <div
-                key={idx}
-                className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-semibold text-slate-800">{m.message}</span>
-                  <span
-                    className={`rounded px-1.5 py-0.5 text-[10px] font-bold uppercase ${
+              <div key={idx} className="px-3.5 py-2.5 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-semibold text-ink">{m.message}</span>
+                  <StatusPill
+                    tone={
                       m.severity === 'high'
-                        ? 'bg-rose-50 text-rose-700'
+                        ? 'danger'
                         : m.severity === 'medium'
-                          ? 'bg-amber-50 text-amber-700'
-                          : 'bg-slate-100 text-slate-600'
-                    }`}
+                          ? 'warn'
+                          : 'neutral'
+                    }
                   >
-                    {m.severity}
-                  </span>
+                    {m.severity.toUpperCase()}
+                  </StatusPill>
                 </div>
-                <div className="mt-1 font-mono text-[11px] text-slate-500">{m.context}</div>
+                <div className="mt-1 font-mono text-[11.5px] text-ink-secondary">{m.context}</div>
               </div>
             ))}
           </div>
         </div>
       ) : (
-        <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white p-3.5 text-xs text-emerald-700">
-          <CheckCircle2 className="h-4 w-4" />
+        <div className="flex items-center gap-2 rounded-lg border border-line bg-surface-subtle p-3.5 text-xs font-medium text-accent">
+          <CheckCircle2 aria-hidden="true" className="h-4 w-4 shrink-0" />
           No critical instructions, numbers, formats, or negations were lost.
         </div>
       )}

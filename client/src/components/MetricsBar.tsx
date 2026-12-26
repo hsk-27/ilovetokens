@@ -1,5 +1,14 @@
-import { ArrowDownRight, CheckCircle2, Clock, Coins, ShieldAlert, ShieldCheck, Timer } from 'lucide-react';
+import {
+  ArrowDownRight,
+  CheckCircle2,
+  Clock,
+  Coins,
+  ShieldAlert,
+  ShieldCheck,
+  Timer,
+} from 'lucide-react';
 import type { OptimizationResult } from '../types';
+import { StatusPill } from './ui';
 
 interface MetricsBarProps {
   result: OptimizationResult;
@@ -21,24 +30,44 @@ export function MetricsBar({
   geminiConfigured,
   confirmingTokens,
 }: MetricsBarProps) {
-  const { originalTokenInfo, optimizedTokenInfo, tokenSource, tokensSaved, reductionPct, metrics, retention } =
-    result;
+  const {
+    originalTokenInfo,
+    optimizedTokenInfo,
+    tokenSource,
+    tokensSaved,
+    reductionPct,
+    metrics,
+    retention,
+  } = result;
 
   const isConfirmed = tokenSource === 'provider_confirmed';
+  const keptPct = Math.min(
+    100,
+    Math.max(
+      0,
+      Math.round((optimizedTokenInfo.count / Math.max(1, originalTokenInfo.count)) * 1000) / 10,
+    ),
+  );
+
+  const retentionTone =
+    retention.status === 'pass'
+      ? 'success'
+      : retention.status === 'warning'
+        ? 'warn'
+        : 'danger';
 
   return (
-    <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-      {/* Tokens comparison */}
-      <div className="col-span-2 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs lg:col-span-2">
+    <section
+      aria-label="Optimization telemetry summary"
+      className="panel-surface grid grid-cols-1 divide-y divide-line overflow-hidden sm:grid-cols-2 lg:grid-cols-12 lg:divide-x lg:divide-y-0"
+    >
+      {/* Signature Token Compression Ruler */}
+      <div className="flex flex-col justify-between gap-3 p-4 sm:col-span-2 lg:col-span-5 lg:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs font-medium text-slate-500">Token Comparison</span>
-          <div className="flex items-center gap-2">
-            <span
-              className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                isConfirmed
-                  ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200'
-                  : 'bg-amber-50 text-amber-700 ring-1 ring-amber-200'
-              }`}
+          <span className="text-xs font-semibold text-ink-secondary">Token Compression Ruler</span>
+          <div className="flex flex-wrap items-center gap-2">
+            <StatusPill
+              tone={isConfirmed ? 'success' : 'warn'}
               title={
                 isConfirmed
                   ? 'Confirmed by provider countTokens API'
@@ -47,112 +76,143 @@ export function MetricsBar({
             >
               {isConfirmed ? (
                 <>
-                  <CheckCircle2 className="h-3 w-3" /> Provider-confirmed
+                  <CheckCircle2 aria-hidden="true" className="h-3 w-3" />
+                  Provider-confirmed
                 </>
               ) : (
                 'Estimated tokens'
               )}
-            </span>
+            </StatusPill>
             {geminiConfigured && !isConfirmed && onConfirmTokens && (
               <button
+                type="button"
                 onClick={onConfirmTokens}
                 disabled={confirmingTokens}
-                className="rounded-md bg-indigo-50 px-2 py-0.5 text-[10px] font-semibold text-indigo-700 transition hover:bg-indigo-100 disabled:opacity-50"
+                className="min-h-[28px] rounded-md border border-ai-line bg-ai-soft px-2 py-0.5 text-[11px] font-semibold text-ai transition-colors hover:bg-ai-line/40 disabled:opacity-50"
               >
                 {confirmingTokens ? 'Counting…' : 'Confirm via Gemini'}
               </button>
             )}
           </div>
         </div>
-        <div className="mt-2 flex items-baseline gap-3">
-          <div className="font-mono text-2xl font-bold text-slate-900">
-            {optimizedTokenInfo.count.toLocaleString()}
+
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <div className="flex items-baseline gap-2.5 tabular-nums">
+            <span className="font-mono text-[26px] font-bold leading-none tracking-[-0.03em] text-ink">
+              {optimizedTokenInfo.count.toLocaleString()}
+            </span>
+            <span className="text-xs text-ink-muted">of</span>
+            <span className="font-mono text-sm font-medium text-ink-muted line-through">
+              {originalTokenInfo.count.toLocaleString()}
+            </span>
+            <span className="text-xs text-ink-muted">tokens</span>
           </div>
-          <div className="font-mono text-sm text-slate-400 line-through">
-            {originalTokenInfo.count.toLocaleString()}
-          </div>
-          <span className="inline-flex items-center gap-0.5 rounded-lg bg-emerald-50 px-2 py-0.5 font-mono text-xs font-bold text-emerald-700">
-            <ArrowDownRight className="h-3.5 w-3.5" />
-            {reductionPct}% ({tokensSaved} saved)
+          <span className="inline-flex items-center gap-0.5 font-mono text-xs font-semibold text-accent tabular-nums">
+            <ArrowDownRight aria-hidden="true" className="h-3.5 w-3.5" />
+            {reductionPct}% ({tokensSaved.toLocaleString()} saved)
           </span>
         </div>
-        <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-100">
+
+        {/* Calibrated ruler gauge */}
+        <div>
           <div
-            className="h-full rounded-full bg-emerald-500 transition-all duration-300"
-            style={{
-              width: `${Math.min(
-                100,
-                Math.max(4, (optimizedTokenInfo.count / Math.max(1, originalTokenInfo.count)) * 100),
-              )}%`,
-            }}
-          />
-        </div>
-      </div>
-
-      {/* Cost */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-        <div className="flex items-center justify-between text-xs font-medium text-slate-500">
-          <span>Est. API Cost</span>
-          <Coins className="h-3.5 w-3.5 text-emerald-500" />
-        </div>
-        <div className="mt-2 font-mono text-lg font-bold text-slate-900">
-          {formatUsd(metrics.optimizedCostUsd)}
-        </div>
-        <div className="mt-0.5 text-[11px] text-slate-500">
-          Saves <span className="font-semibold text-emerald-700">${metrics.costPer10kCallsSavedUsd.toFixed(2)}</span> / 10k calls
-        </div>
-        <div className="mt-1 truncate text-[10px] text-slate-400">{metrics.modelLabel}</div>
-      </div>
-
-      {/* Latency */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-        <div className="flex items-center justify-between text-xs font-medium text-slate-500">
-          <span>Latency</span>
-          <Clock className="h-3.5 w-3.5 text-indigo-500" />
-        </div>
-        <div className="mt-2 font-mono text-lg font-bold text-slate-900">
-          -{metrics.estimatedLatencySavedMs.toFixed(1)} ms
-        </div>
-        <div className="mt-0.5 text-[11px] text-slate-500">
-          Est. {metrics.estimatedOriginalLatencyMs.toFixed(0)} → {metrics.estimatedOptimizedLatencyMs.toFixed(0)} ms
-        </div>
-        <div className="mt-1 flex items-center gap-1 text-[10px] text-slate-400">
-          <Timer className="h-3 w-3" /> Engine: {metrics.optimizationRuntimeMs.toFixed(1)} ms
-        </div>
-      </div>
-
-      {/* Retention */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-        <div className="flex items-center justify-between text-xs font-medium text-slate-500">
-          <span>Semantic Retention</span>
-          {retention.status === 'pass' ? (
-            <ShieldCheck className="h-4 w-4 text-emerald-500" />
-          ) : (
-            <ShieldAlert
-              className={`h-4 w-4 ${retention.status === 'warning' ? 'text-amber-500' : 'text-rose-500'}`}
-            />
-          )}
-        </div>
-        <div className="mt-2 flex items-baseline gap-2">
-          <span className="font-mono text-lg font-bold text-slate-900">{retention.score}/100</span>
-          <span
-            className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
-              retention.status === 'pass'
-                ? 'bg-emerald-50 text-emerald-700'
-                : retention.status === 'warning'
-                  ? 'bg-amber-50 text-amber-700'
-                  : 'bg-rose-50 text-rose-700'
-            }`}
+            role="meter"
+            aria-label="Optimized token share compared to original prompt"
+            aria-valuemin={0}
+            aria-valuemax={Math.max(1, originalTokenInfo.count)}
+            aria-valuenow={optimizedTokenInfo.count}
+            aria-valuetext={`${optimizedTokenInfo.count} of ${originalTokenInfo.count} tokens kept (${reductionPct}% saved)`}
+            className="ruler-saved-track relative h-3 w-full overflow-hidden rounded border border-line"
           >
-            {retention.status}
-          </span>
-        </div>
-        <div className="mt-1 truncate text-[11px] text-slate-500">
-          {retention.missingItems.length === 0
-            ? 'All checks intact'
-            : `${retention.missingItems.length} item(s) flagged`}
+            <div
+              className="h-full bg-accent transition-[width] duration-300"
+              style={{ width: `${Math.max(originalTokenInfo.count > 0 ? 2 : 0, keptPct)}%` }}
+            />
+            {[25, 50, 75].map((tick) => (
+              <span
+                key={tick}
+                aria-hidden="true"
+                className="pointer-events-none absolute top-0 bottom-0 w-px bg-ink/15"
+                style={{ left: `${tick}%` }}
+              />
+            ))}
+          </div>
+          <div className="mt-1.5 flex items-center justify-between font-mono text-[11px] text-ink-muted tabular-nums">
+            <span>0%</span>
+            <span>Kept {keptPct}%</span>
+            <span>Reclaimed {reductionPct}%</span>
+          </div>
         </div>
       </div>
-    </div>
+
+      {/* Est. API Cost */}
+      <div className="flex flex-col justify-between gap-2 p-4 sm:border-r sm:border-line lg:col-span-2 lg:border-r-0 lg:p-5">
+        <div className="flex items-center justify-between text-xs font-semibold text-ink-secondary">
+          <span>Est. Cost</span>
+          <Coins aria-hidden="true" className="h-3.5 w-3.5 text-ink-muted" />
+        </div>
+        <div>
+          <div className="font-mono text-xl font-bold tracking-[-0.02em] text-ink tabular-nums">
+            {formatUsd(metrics.optimizedCostUsd)}
+          </div>
+          <div className="mt-1 text-xs whitespace-nowrap text-ink-secondary tabular-nums">
+            Saves{' '}
+            <strong className="font-semibold text-accent">
+              ${metrics.costPer10kCallsSavedUsd.toFixed(2)}
+            </strong>
+            /10k calls
+          </div>
+        </div>
+        <div className="truncate text-[11px] text-ink-muted">{metrics.modelLabel}</div>
+      </div>
+
+      {/* Est. Latency */}
+      <div className="flex flex-col justify-between gap-2 p-4 lg:col-span-2 lg:p-5">
+        <div className="flex items-center justify-between text-xs font-semibold text-ink-secondary">
+          <span>Prefill Latency</span>
+          <Clock aria-hidden="true" className="h-3.5 w-3.5 text-ink-muted" />
+        </div>
+        <div>
+          <div className="font-mono text-xl font-bold tracking-[-0.02em] text-ink tabular-nums">
+            -{metrics.estimatedLatencySavedMs.toFixed(1)}{' '}
+            <span className="text-xs font-medium text-ink-muted">ms</span>
+          </div>
+          <div className="mt-1 text-xs text-ink-secondary tabular-nums">
+            Est. {metrics.estimatedOriginalLatencyMs.toFixed(0)} →{' '}
+            {metrics.estimatedOptimizedLatencyMs.toFixed(0)} ms
+          </div>
+        </div>
+        <div className="flex items-center gap-1 text-[11px] text-ink-muted tabular-nums">
+          <Timer aria-hidden="true" className="h-3 w-3" />
+          Engine: {metrics.optimizationRuntimeMs.toFixed(1)} ms
+        </div>
+      </div>
+
+      {/* Semantic Retention */}
+      <div className="flex flex-col justify-between gap-2 p-4 sm:col-span-2 lg:col-span-3 lg:p-5">
+        <div className="flex items-center justify-between gap-2 text-xs font-semibold text-ink-secondary">
+          <span>Semantic Retention</span>
+          <StatusPill tone={retentionTone}>
+            {retention.status === 'pass' ? (
+              <ShieldCheck aria-hidden="true" className="h-3 w-3" />
+            ) : (
+              <ShieldAlert aria-hidden="true" className="h-3 w-3" />
+            )}
+            {retention.status.toUpperCase()}
+          </StatusPill>
+        </div>
+        <div className="flex items-baseline gap-1.5 tabular-nums">
+          <span className="font-mono text-xl font-bold tracking-[-0.02em] text-ink">
+            {retention.score}
+          </span>
+          <span className="font-mono text-xs text-ink-muted">/ 100</span>
+        </div>
+        <div className="truncate text-xs text-ink-secondary">
+          {retention.missingItems.length === 0
+            ? 'All critical checks intact'
+            : `${retention.missingItems.length} item(s) flagged for review`}
+        </div>
+      </div>
+    </section>
   );
 }
