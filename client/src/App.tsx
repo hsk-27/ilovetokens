@@ -472,6 +472,7 @@ export default function App() {
     setTitle(sp.title);
     setPrompt(sp.content);
     setActiveSavedPromptId(sp.id);
+    setActiveRunId(null);
     setManualOverrides({});
     setDisabledTechniques([]);
     setActiveTab('studio');
@@ -930,7 +931,7 @@ export default function App() {
         )}
 
         {activeTab === 'history' && (
-          <div className="mx-auto max-w-[1280px]">
+          <div className="view-enter mx-auto max-w-[1280px]">
             <HistoryView
               onLoadRun={handleLoadRun}
               onLoadSavedPrompt={handleLoadSavedPrompt}
