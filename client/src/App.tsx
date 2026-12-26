@@ -456,6 +456,18 @@ export default function App() {
     setActiveTab('studio');
   };
 
+  const handleLoadRunById = async (runId: string) => {
+    try {
+      const res = await api.getRun(runId);
+      handleLoadRun(res.run);
+    } catch (err) {
+      setNotice({
+        kind: 'warn',
+        text: err instanceof Error ? err.message : 'Unable to open selected run.',
+      });
+    }
+  };
+
   const handleLoadSavedPrompt = (sp: SavedPrompt) => {
     setTitle(sp.title);
     setPrompt(sp.content);
@@ -928,8 +940,8 @@ export default function App() {
         )}
 
         {activeTab === 'dashboard' && (
-          <div className="mx-auto max-w-[1280px]">
-            <DashboardView refreshKey={refreshKey} />
+          <div className="view-enter mx-auto max-w-[1280px]">
+            <DashboardView refreshKey={refreshKey} onOpenRun={handleLoadRunById} />
           </div>
         )}
       </main>
